@@ -607,15 +607,30 @@ function extractExperience(text: string): { required: string | null; preferred: 
   const isAttachedExperiencePreference = (fromIndex: number): boolean =>
     attachedPrefAtRe.test(lower.slice(fromIndex));
 
+  // Mask an explicitly waived count before the required-only scans. Preserve
+  // offsets for the company-boast and attached-preference checks, and use a
+  // clause boundary so a cue cannot accidentally bind across the waiver.
+  const waivedRe = new RegExp(
+    `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?\\s+(?:is\\s+)?not\\s+(?:required|necessary|needed)\\b`,
+    'g',
+  );
+  let hasWaiver = false;
+  const requiredLower = lower.replace(waivedRe, (match) => {
+    hasWaiver = true;
+    return '.'.padEnd(match.length, ' ');
+  });
+
   const findNear = (cues: string): string | null => {
     // Prefer "N years <cue>" (the common phrasing) over "<cue> … N years".
     // Keep the windows tight so a cue binds to the adjacent number, not one a
     // clause away ("8 years preferred, 5 years required").
-    const after = lower.match(
-      new RegExp(`${YR}(?:${EXPERIENCE_NOUN_PHRASE})?[^.!?;,\\n()\\d]{0,12}?\\(?(?:${cues})`),
+    const after = requiredLower.match(
+      new RegExp(
+        `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?(?:[^.!?;,\\n()\\d]{0,12}?\\(?|[ \\t]*(?:,|\\r?\\n)[ \\t]*\\(?)(?:${cues})`,
+      ),
     );
     if (after) return fmt(after);
-    const before = lower.match(new RegExp(`(?:${cues})[^.!?]{0,20}?${YR}`));
+    const before = requiredLower.match(new RegExp(`(?:${cues})[^.!?]{0,20}?${YR}`));
     return before ? fmt(before) : null;
   };
 
@@ -642,7 +657,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
       return before ? fmt(before) : null;
     })();
   let required =
-    labeledExperience(lower, 'required') ?? findNear('minimum|min\\.?|at least|required|must have|or more');
+    labeledExperience(requiredLower, 'required') ?? findNear('minimum|min\\.?|at least|required|must have|or more');
   // "N years of experience" — the common requirement phrasing, where the number is
   // bound directly to "experience" (the anchoring cue). The YR cap (≤20) rejects
   // company-age numbers like "50 years…"; "industry" is intentionally NOT a cue
@@ -654,7 +669,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
   // 4 years" and "We're looking for someone with 5 years" are still requirements.
   // Skip when the same figure is an attached experience preference (#469).
   if (!required) {
-    const generic = lower.matchAll(
+    const generic = requiredLower.matchAll(
       new RegExp(`${YR}\\s+(?:of\\s+)?(?:experience|exp\\b|professional|relevant)\\b`, 'g'),
     );
     for (const m of generic) {
@@ -666,7 +681,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
   }
   // Last resort: explicit "no experience" / entry-level phrasing with no number.
   if (!required) {
-    if (/\bno(?:\s+prior)?\s+experience\s+(?:is\s+)?(?:required|necessary|needed)\b/.test(lower)) required = 'None';
+    if (hasWaiver || /\bno(?:\s+prior)?\s+experience\s+(?:is\s+)?(?:required|necessary|needed)\b/.test(lower)) required = 'None';
     else if (/\b(entry[- ]level|new grad(?:uate)?s?)\b/.test(lower)) required = 'New grad';
   }
   return { required, preferred };
