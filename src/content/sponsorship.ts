@@ -506,7 +506,7 @@ function labeledExperience(lower: string, kind: 'required' | 'preferred'): strin
   // or labels on the line after an earlier number ("Job ID: 123\nYears of experience: 3-5") (#476).
   const m = lower.match(
     new RegExp(
-      `(?:(?<!\\d\\+?[ \\t]{0,3}(?:(?:years?|yrs?)[ \\t]+of[ \\t]+)?)(?:${label})\\s*[:\\-]?|(?:${label})\\s*:)\\s*([^\\n.]{1,40})`,
+      `(?:(?<!\\d\\+?[ \\t]*(?:(?:years?|yrs?)[ \\t]+of[ \\t]+)?)(?:${label})\\s*[:\\-]?|(?:${label})\\s*:)\\s*([^\\n.]{1,40})`,
     ),
   );
   const v = m?.[1]?.trim() ?? '';
@@ -611,7 +611,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
   // offsets for the company-boast and attached-preference checks, and use a
   // clause boundary so a cue cannot accidentally bind across the waiver.
   const waivedRe = new RegExp(
-    `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?\\s+(?:is\\s+)?not\\s+(?:required|necessary|needed)\\b`,
+    `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?[ \\t]+(?:is[ \\t]+)?not[ \\t]+(?:required|necessary|needed)\\b`,
     'g',
   );
   let hasWaiver = false;
@@ -626,7 +626,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
     // clause away ("8 years preferred, 5 years required").
     const after = requiredLower.match(
       new RegExp(
-        `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?(?:[^.!?;,\\n()\\d]{0,12}?\\(?|[ \\t]*(?:,|\\r?\\n)[ \\t]*\\(?)(?:${cues})`,
+        `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?(?:[^.!?;,\\n()\\d]{0,12}?\\(?|[ \\t]*(?:,|\\r?\\n)[ \\t]*\\(?)(?:${cues})(?![\\w]|[ \\t]+\\d)`,
       ),
     );
     if (after) return fmt(after);
