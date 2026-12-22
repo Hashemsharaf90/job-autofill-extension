@@ -780,6 +780,9 @@ describe('analyze — experience extraction', () => {
         ['5 years, required.', { required: '5+ yrs', preferred: null }],
         ['5 years\nrequired.', { required: '5+ yrs', preferred: null }],
         ['5 years, 8 years required.', { required: '8+ yrs', preferred: null }],
+        ['5    years of experience required, 8 years preferred', { required: '5+ yrs', preferred: '8+ yrs' }],
+        ['Minimum 5 years\nNot required: a degree.', { required: '5+ yrs', preferred: null }],
+        ['Our team has 15 years of experience, minimum 5 years required.', { required: '5+ yrs', preferred: null }],
       ] as const) {
         expect(analyze(text).experience, text).toEqual(want);
       }
