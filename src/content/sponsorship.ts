@@ -611,7 +611,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
   // offsets for the company-boast and attached-preference checks, and use a
   // clause boundary so a cue cannot accidentally bind across the waiver.
   const waivedRe = new RegExp(
-    `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?[ \\t]+(?:is[ \\t]+)?not[ \\t]+(?:required|necessary|needed)\\b`,
+    `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?(?:[ \\t]+|\\s+is\\s+)not[ \\t]+(?:required|necessary|needed)\\b`,
     'g',
   );
   let hasWaiver = false;
@@ -620,17 +620,20 @@ function extractExperience(text: string): { required: string | null; preferred: 
     return '.'.padEnd(match.length, ' ');
   });
 
-  const findNear = (cues: string): string | null => {
+  const findNear = (): string | null => {
+    // Only introducing cues can belong to the next count in "5 years required 8 years preferred".
+    const introducing = 'minimum|min\\.?|at least|must have';
+    const trailing = 'required|or more';
     // Prefer "N years <cue>" (the common phrasing) over "<cue> … N years".
     // Keep the windows tight so a cue binds to the adjacent number, not one a
     // clause away ("8 years preferred, 5 years required").
     const after = requiredLower.match(
       new RegExp(
-        `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?(?:[^.!?;,\\n()\\d]{0,12}?\\(?|[ \\t]*(?:,|\\r?\\n)[ \\t]*\\(?)(?:${cues})(?![\\w]|[ \\t]+\\d)`,
+        `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?(?:[^.!?;,\\n()\\d]{0,12}?\\(?|[ \\t]*(?:,|\\r?\\n)[ \\t]*\\(?)(?:${trailing}|(?:${introducing})(?![ \\t]+\\d))(?!\\w)`,
       ),
     );
     if (after) return fmt(after);
-    const before = requiredLower.match(new RegExp(`(?:${cues})[^.!?]{0,20}?${YR}`));
+    const before = requiredLower.match(new RegExp(`(?:${introducing}|${trailing})[^.!?]{0,20}?${YR}`));
     return before ? fmt(before) : null;
   };
 
@@ -657,7 +660,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
       return before ? fmt(before) : null;
     })();
   let required =
-    labeledExperience(requiredLower, 'required') ?? findNear('minimum|min\\.?|at least|required|must have|or more');
+    labeledExperience(requiredLower, 'required') ?? findNear();
   // "N years of experience" — the common requirement phrasing, where the number is
   // bound directly to "experience" (the anchoring cue). The YR cap (≤20) rejects
   // company-age numbers like "50 years…"; "industry" is intentionally NOT a cue
