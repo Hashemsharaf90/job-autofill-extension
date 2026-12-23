@@ -607,7 +607,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
   const isAttachedExperiencePreference = (fromIndex: number): boolean =>
     attachedPrefAtRe.test(lower.slice(fromIndex));
 
-  // Mask an explicitly waived count before the required-only scans. Preserve
+  // Mask an explicitly waived count before the required and preferred scans. Preserve
   // offsets for the company-boast and attached-preference checks, and use a
   // clause boundary so a cue cannot accidentally bind across the waiver.
   const waivedRe = new RegExp(
@@ -615,7 +615,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
     'g',
   );
   let hasWaiver = false;
-  const requiredLower = lower.replace(waivedRe, (match) => {
+  const unwaivedLower = lower.replace(waivedRe, (match) => {
     hasWaiver = true;
     return '.'.padEnd(match.length, ' ');
   });
@@ -627,13 +627,13 @@ function extractExperience(text: string): { required: string | null; preferred: 
     // Prefer "N years <cue>" (the common phrasing) over "<cue> … N years".
     // Keep the windows tight so a cue binds to the adjacent number, not one a
     // clause away ("8 years preferred, 5 years required").
-    const after = requiredLower.match(
+    const after = unwaivedLower.match(
       new RegExp(
         `${YR}(?:${EXPERIENCE_NOUN_PHRASE})?(?:[^.!?;,\\n()\\d]{0,12}?\\(?|[ \\t]*(?:,|\\r?\\n)[ \\t]*\\(?)(?:${trailing}|(?:${introducing})(?![ \\t]+\\d))(?!\\w)`,
       ),
     );
     if (after) return fmt(after);
-    const before = requiredLower.match(new RegExp(`(?:${introducing}|${trailing})[^.!?]{0,20}?${YR}`));
+    const before = unwaivedLower.match(new RegExp(`(?:${introducing}|${trailing})[^.!?]{0,20}?${YR}`));
     return before ? fmt(before) : null;
   };
 
@@ -641,8 +641,8 @@ function extractExperience(text: string): { required: string | null; preferred: 
   // start wins so a later "N years of experience preferred" cannot outrank an
   // earlier "N years preferred" (#469 review).
   const forwardPreferred = (): RegExpMatchArray | null => {
-    const attached = lower.match(attachedPrefRe);
-    const shortAfter = lower.match(new RegExp(`${YR}[^.!?]{0,12}?(?:${SHORT_PREF_CUES})`));
+    const attached = unwaivedLower.match(attachedPrefRe);
+    const shortAfter = unwaivedLower.match(new RegExp(`${YR}[^.!?]{0,12}?(?:${SHORT_PREF_CUES})`));
     if (attached && shortAfter) {
       return (attached.index ?? 0) <= (shortAfter.index ?? 0) ? attached : shortAfter;
     }
@@ -651,16 +651,16 @@ function extractExperience(text: string): { required: string | null; preferred: 
 
   // Labelled fields win — they're the explicit answer and catch non-numeric values.
   const preferred =
-    labeledExperience(lower, 'preferred') ??
+    labeledExperience(unwaivedLower, 'preferred') ??
     (() => {
       const forward = forwardPreferred();
       if (forward) return fmt(forward);
       // Legacy backwards fallback only when no forward cue matched.
-      const before = lower.match(new RegExp(`(?:${SHORT_PREF_CUES})[^.!?]{0,20}?${YR}`));
+      const before = unwaivedLower.match(new RegExp(`(?:${SHORT_PREF_CUES})[^.!?]{0,20}?${YR}`));
       return before ? fmt(before) : null;
     })();
   let required =
-    labeledExperience(requiredLower, 'required') ?? findNear();
+    labeledExperience(unwaivedLower, 'required') ?? findNear();
   // "N years of experience" — the common requirement phrasing, where the number is
   // bound directly to "experience" (the anchoring cue). The YR cap (≤20) rejects
   // company-age numbers like "50 years…"; "industry" is intentionally NOT a cue
@@ -672,7 +672,7 @@ function extractExperience(text: string): { required: string | null; preferred: 
   // 4 years" and "We're looking for someone with 5 years" are still requirements.
   // Skip when the same figure is an attached experience preference (#469).
   if (!required) {
-    const generic = requiredLower.matchAll(
+    const generic = unwaivedLower.matchAll(
       new RegExp(`${YR}\\s+(?:of\\s+)?(?:experience|exp\\b|professional|relevant)\\b`, 'g'),
     );
     for (const m of generic) {

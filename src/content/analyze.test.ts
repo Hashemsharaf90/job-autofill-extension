@@ -783,6 +783,8 @@ describe('analyze — experience extraction', () => {
         ['5    years of experience required, 8 years preferred', { required: '5+ yrs', preferred: '8+ yrs' }],
         ['5 years of experience\nis not required.', { required: 'None', preferred: null }],
         ['5 years required 8 years preferred', { required: '5+ yrs', preferred: '8+ yrs' }],
+        ['Preferred skills; 2 years not required.', { required: 'None', preferred: null }],
+        ['2 years not required; 5 years preferred.', { required: 'None', preferred: '5+ yrs' }],
         ['Minimum 5 years\nNot required: a degree.', { required: '5+ yrs', preferred: null }],
         ['Our team has 15 years of experience, minimum 5 years required.', { required: '5+ yrs', preferred: null }],
       ] as const) {
